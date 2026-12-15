@@ -11,6 +11,25 @@ services:
       POSTGRES_DB: sgpb_db
     volumes:
       - sgpb_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abadeus -d sgpb_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: sgpb-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sgpb_db
+      SPRING_DATASOURCE_USERNAME: abadeus
+      SPRING_DATASOURCE_PASSWORD: senha123
 
 volumes:
   sgpb_pgdata:
