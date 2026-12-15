@@ -1,188 +1,61 @@
-cat << 'EOF' > README.md
-# 🥘 SGPB API — Sistema de Gestão da Paella Beneficente (ABADEUS)
+# SGPB API — Sistema de Gestão da Paella Beneficente (ABADEUS)
 
-API RESTful desenvolvida em **Java 25** e **Spring Boot** para o gerenciamento centralizado de vendas, controle de estoque em tempo real, pagamentos via Pix e validação de retirada de pedidos da **Paella Beneficente ABADEUS**.
+API RESTful desenvolvida em **Java 25** e **Spring Boot 4** para o gerenciamento de vendas, controle de estoque em tempo real, pagamentos via Pix e validação de retiradas da **Paella Beneficente ABADEUS** (Criciúma/SC).
 
----
-
-## Tecnologias utilizadas
-
-* **Java 25**
-* **Spring Boot** (Spring Web, Spring Data JPA, Spring Scheduling)
-* **PostgreSQL 16** (Containerizado via Docker Compose)
-* **Hibernate** (ORM e geração automática das 12 tabelas de domínio e auditoria)
-* **Lombok** (Redução de boilerplate)
-* **Maven** (Gerenciamento de dependências e build)
+> Cliente mobile oficial: **[sgpb-app](../sgpb-app)** (React Native + Expo com modo contingência offline via SQLite).
 
 ---
 
-## Regras de negócio & arquitetura
+## Stack & Ferramentas
 
-1. **Reserva Temporária de Estoque (TTL de 15 minutos):** Ao criar um pedido (`PENDING`), o estoque do produto é reservado imediatamente e um código **Pix Copia e Cola (BRCode)** é gerado com validade de 15 minutos (`expiresAt`).
-2. **Expiração Automática (`@Scheduled`):** Um *worker* em segundo plano verifica a cada 60 segundos os pedidos pendentes vencidos, alterando o status para `EXPIRED` e devolvendo automaticamente as porções ao estoque disponível.
-3. **Confirmação de Pagamento Idempotente:** O endpoint de confirmação valida se o pedido já foi pago ou expirou, gerando o registro financeiro, o histórico de status e liberando o QR Code único de retirada.
-4. **Trava contra Retirada Duplicada (Anti-Fraude):** Na leitura do QR Code no dia do evento, o sistema valida se o pedido está `PAID` e bloqueia imediatamente qualquer tentativa de segunda retirada (`REDEEMED`), registrando o log de auditoria e o voluntário responsável.
-5. **Data Seeder Automático:** Ao subir a aplicação com o banco limpo, o `DataSeeder` popula automaticamente o Evento inicial, o 1º Lote, os 3 Produtos oficiais (*Paella Individual*, *Paella Familiar* e *Combo Especial* com fotos) e a credencial de Administrador.
+- **Java 25** & **Spring Boot 4** (WebMVC, Data JPA, Scheduling, Security Crypto)
+- **PostgreSQL 16** (containerizado com Docker Compose)
+- **Hibernate** (12 entidades de domínio e auditoria)
+- **OpenAPI / Swagger UI** (`springdoc-openapi`)
+- **JUnit 5 + Mockito** (testes unitários das regras de negócio)
+- **Maven** (com Maven Wrapper `./mvnw`)
 
 ---
 
-## Executar o projeto localmente
+## Regras de Negócio & Arquitetura
+
+- **Reserva temporária de estoque (TTL de 15 min):** ao criar um pedido (`PENDING`), o estoque é reservado imediatamente e um código Pix Copia e Cola é gerado com validade de 15 minutos (`expiresAt`).
+- **Expiração automática (`@Scheduled`):** job em segundo plano verifica a cada 60 segundos pedidos pendentes vencidos, altera o status para `EXPIRED` e devolve automaticamente as unidades ao estoque.
+- **Confirmação de pagamento idempotente:** valida `externalId` e status do pedido para impedir cobranças duplicadas, registra o pagamento e libera o QR Code único de retirada.
+- **Trava anti-fraude na retirada:** bloqueia qualquer tentativa de segunda retirada (`PICKED_UP`), exige perfil `VOLUNTEER` ou `ADMIN` e emite recibo (`REC-...`) com log de auditoria.
+- **Contingência offline:** expõe endpoints dedicados (`/api/pickups/sync-data` e `/api/pickups/sync-offline`) para o app mobile operar via SQLite local caso a internet falhe no evento e sincronizar depois.
+- **Segurança & Auditoria:** senhas armazenadas com hash **BCrypt**, bloqueio temporário após 5 tentativas inválidas de login (HTTP `429`), tratamento global de exceções (`@RestControllerAdvice`) e histórico completo de transições de status (`order_status_history`).
+
+---
+
+## Principais Endpoints
+
+| Módulo | Método | Rota | Descrição |
+| :--- | :--- | :--- | :--- |
+| **Auth** | `POST` | `/api/auth/login` | Autenticação com trava de 5 tentativas |
+| **Auth** | `POST` | `/api/auth/register` | Autocadastro de compradores (`BUYER`) |
+| **Auth** | `POST` | `/api/auth/staff` | Cadastro de equipe (`ADMIN`, `VOLUNTEER`, `PARTNER`) |
+| **Eventos** | `GET` | `/api/events/{eventId}/products` | Catálogo de produtos e estoque disponível |
+| **Eventos** | `PATCH` | `/api/events/products/{productId}/toggle` | Pausa ou reativa um item no cardápio |
+| **Eventos** | `POST` | `/api/events/{eventId}/batches` | Criação de novos lotes de venda |
+| **Pedidos** | `POST` | `/api/orders` | Cria pedido, reserva estoque por 15 min e gera Pix |
+| **Pedidos** | `POST` | `/api/orders/{orderId}/pay` | Confirmação idempotente de pagamento |
+| **Pedidos** | `POST` | `/api/orders/{orderId}/cancel` | Cancela pedido pendente e devolve estoque (`ADMIN`) |
+| **Pedidos** | `POST` | `/api/orders/{orderId}/refund` | Estorna pedido pago com justificativa (`ADMIN`) |
+| **Pedidos** | `GET` | `/api/orders/{orderId}/history` | Trilha de auditoria do pedido |
+| **Pedidos** | `GET` | `/api/orders/dashboard` | Indicadores financeiros e operacionais |
+| **Retiradas** | `POST` | `/api/pickups/validate` | Validação única por QR Code ou código manual |
+| **Retiradas** | `GET` | `/api/pickups/sync-data` | Snapshot de pedidos pagos para modo offline |
+| **Retiradas** | `POST` | `/api/pickups/sync-offline` | Sincronização em lote de retiradas offline |
+
+---
+
+## Como Executar Localmente
 
 ### Pré-requisitos
-* **Docker** e **Docker Compose** instalados
-* **JDK 25** (ou utilização do Maven Wrapper `./mvnw` incluso no projeto)
+- **Docker** e **Docker Compose**
+- **JDK 25** (ou Maven Wrapper `./mvnw` incluso)
 
-### Subir o banco de dados (PostgreSQL)
-Na raiz do projeto (`sgpb-api`), execute:
-
+### 1. Subir o PostgreSQL
 ```bash
 docker compose up -d
-<div align="center">
-
-# 🍽️ SGPB — Sistema de Gestão de Projeto Beneficente
-
-**Uma plataforma para organizar, divulgar e apoiar ações beneficentes.**
-
-Desenvolvido para o projeto ABADEUS.
-
-</div>
-
----
-
-## 📌 Sobre o projeto
-
-O **SGPB (Sistema de Gestão de Projeto Beneficente)** é uma aplicação desenvolvida para apoiar a organização e divulgação de eventos beneficentes, facilitando o acesso às informações do projeto, a visualização do cardápio e o acompanhamento das ações de arrecadação.
-
-O sistema busca oferecer uma experiência simples, intuitiva e acessível, conectando a comunidade às iniciativas promovidas pela ABADEUS.
-
-## ✨ Funcionalidades
-
-- **Página inicial:** apresentação do projeto e informações principais.
-- **Evento:** divulgação das informações relacionadas ao evento beneficente.
-- **ABADEUS:** apresentação da instituição e de sua iniciativa.
-- **Cardápio:** exibição dos produtos disponíveis, com descrições, ingredientes e valores.
-- **Arrecadação:** apresentação da meta e do progresso da campanha.
-- **FAQ:** seção de perguntas frequentes para orientar os visitantes.
-- **Contato:** informações e canais para comunicação.
-
-## 🛠️ Tecnologias utilizadas
-
-| Tecnologia | Aplicação |
-|---|---|
-| Angular 21 | Desenvolvimento da aplicação frontend |
-| TypeScript | Lógica e tipagem da aplicação |
-| HTML5 | Estrutura das páginas |
-| SCSS | Estilização e responsividade |
-| Node.js / npm | Ambiente e gerenciamento de dependências |
-
-## 📁 Estrutura do projeto
-
-```text
-SgpbFrontend/
-│
-├── public/
-│   └── images/
-│
-├── src/
-│   ├── app/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── app.component.html
-│   │   ├── app.component.scss
-│   │   └── app.component.ts
-│   │
-│   ├── index.html
-│   ├── main.ts
-│   └── styles.scss
-│
-├── angular.json
-├── package.json
-├── tsconfig.json
-└── README.md
-```
-
-## ⚙️ Pré-requisitos
-
-Antes de executar o projeto, certifique-se de ter instalado:
-
-- [Node.js](https://nodejs.org/)
-- npm (instalado junto com o Node.js)
-- [Angular CLI](https://angular.dev/tools/cli)
-
-Para verificar as versões instaladas:
-
-```bash
-node -v
-npm -v
-ng version
-```
-
-## 🚀 Como executar o projeto
-
-**1. Clone o repositório**
-
-```bash
-git clone URL_DO_REPOSITORIO
-```
-
-**2. Acesse a pasta do projeto**
-
-```bash
-cd SgpbFrontend
-```
-
-**3. Instale as dependências**
-
-```bash
-npm install
-```
-
-**4. Execute a aplicação**
-
-```bash
-ng serve
-```
-
-**5. Acesse no navegador**
-
-```text
-http://localhost:4200/
-```
-
-A aplicação será atualizada automaticamente durante o desenvolvimento sempre que alterações forem realizadas nos arquivos.
-
-## 🏗️ Build
-
-Para gerar a versão de produção:
-
-```bash
-ng build
-```
-
-Os arquivos compilados serão disponibilizados no diretório `dist/`.
-
-## 🧪 Testes
-
-Para executar os testes do projeto:
-
-```bash
-ng test
-```
-
-## 🎨 Identidade visual
-
-A interface utiliza uma identidade visual inspirada na proposta do projeto beneficente, com elementos acolhedores, cores quentes e componentes visuais que reforçam a comunicação da campanha.
-
-## 🤝 Projeto
-
-Desenvolvido como parte do **Projeto Paella Beneficente — ABADEUS**, com o objetivo de contribuir para a divulgação e organização da iniciativa.
-
----
-
-<div align="center">
-
-**Projeto Paella Beneficente | ABADEUS**
-
-Desenvolvido com dedicação para apoiar uma boa causa.
-
-</div>
