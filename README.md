@@ -1,5 +1,5 @@
 <p align="center">
-  <strong>API</strong> · <a href="./web">Web</a> · <a href="https://github.com/franboisefran/sgpb-app">App Mobile</a>
+  <strong>API</strong> · <a href="./README.web.md">Web</a> · <a href="https://github.com/franboisefran/sgpb-app">App Mobile</a>
 </p>
 
 # SGPB API — Sistema de Gestão e Venda da Paella Beneficente (ABADEUS)
