@@ -11,17 +11,21 @@ import com.sgpb.api.repositories.OrderRepository;
 import com.sgpb.api.repositories.OrderStatusHistoryRepository;
 import com.sgpb.api.repositories.PickupValidationRepository;
 import com.sgpb.api.services.OrderService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -290,5 +294,65 @@ public class OrderController {
         report.put("unitsByProduct", unitsByProduct);
         report.put("reportText", sb.toString());
         return report;
+    }
+
+    // Exportação CSV para prestação de contas (Excel PT-BR com BOM UTF-8 e separador ';')
+    @GetMapping(value = "/report.csv", produces = "text/csv; charset=UTF-8")
+    public ResponseEntity<byte[]> exportOrdersCsv() {
+        List<Order> allOrders = orderRepository.findAll();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+        StringBuilder csv = new StringBuilder();
+        csv.append('\uFEFF'); // BOM UTF-8 para não quebrar acentos no Excel
+        csv.append("Pedido;Data;Comprador;Telefone;Origem;Status;Itens;Doacao (R$);Total (R$)\n");
+
+        for (Order order : allOrders) {
+            String createdAt = order.getCreatedAt() != null
+                    ? order.getCreatedAt().format(formatter)
+                    : "";
+            String buyerName = order.getUser() != null && order.getUser().getName() != null
+                    ? order.getUser().getName()
+                    : "";
+            String buyerPhone = order.getUser() != null && order.getUser().getPhone() != null
+                    ? order.getUser().getPhone()
+                    : "";
+
+            String itemsSummary = orderItemRepository.findByOrderId(order.getId()).stream()
+                    .map(item -> {
+                        String name = item.getProduct() != null ? item.getProduct().getName() : "Item";
+                        return item.getQuantity() + "x " + name;
+                    })
+                    .collect(Collectors.joining(" | "));
+
+            BigDecimal donation = order.getDonationAmount() != null ? order.getDonationAmount() : BigDecimal.ZERO;
+            BigDecimal total = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
+
+            csv.append(escapeCsv(order.getOrderNumber())).append(';')
+               .append(escapeCsv(createdAt)).append(';')
+               .append(escapeCsv(buyerName)).append(';')
+               .append(escapeCsv(buyerPhone)).append(';')
+               .append(escapeCsv(order.getOrigin())).append(';')
+               .append(escapeCsv(order.getStatus())).append(';')
+               .append(escapeCsv(itemsSummary)).append(';')
+               .append(String.format("%.2f", donation).replace('.', ',')).append(';')
+               .append(String.format("%.2f", total).replace('.', ','))
+               .append('\n');
+        }
+
+        byte[] bytes = csv.toString().getBytes(StandardCharsets.UTF_8);
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"relatorio-paelito-abadeus.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(bytes);
+    }
+
+    private String escapeCsv(String value) {
+        if (value == null) return "";
+        String clean = value.replace("\r", " ").replace("\n", " ");
+        if (clean.contains(";") || clean.contains("\"")) {
+            return "\"" + clean.replace("\"", "\"\"") + "\"";
+        }
+        return clean;
     }
 }
