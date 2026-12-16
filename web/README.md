@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="../README.md">API</a> · <strong>Web</strong> · <a href="https://github.com/franboisefran/sgpb-app">App Mobile</a>
+  <a href="https://github.com/franboisefran/sgpb-api">API</a> · <strong>Web</strong> · <a href="https://github.com/franboisefran/sgpb-app">App Mobile</a>
 </p>
 
 # Paelito Web — Landing Page da Paella Beneficente (ABADEUS)
