@@ -108,7 +108,7 @@ A API fica disponível em `http://localhost:8080` e o Swagger UI em `http://loca
 
 ## Paelito Web — Landing Page da Paella Beneficente (`web/`)
 
-Frontend web da campanha **Paelito — Paella Beneficente ABADEUS** (Criciúma/SC), desenvolvido em **React + Vite + Tailwind CSS**. Apresenta a campanha beneficente, o cardápio em destaque (incluindo o **Combo Paelito**), o progresso da meta solidária, o atalho para envio de dúvidas via WhatsApp, o modal de acesso ao aplicativo mobile **Paelito** e a integração com o backend hospedado no Render.
+Frontend web da campanha **Paelito — Paella Beneficente ABADEUS** (Criciúma/SC), desenvolvido em **React + Vite + Tailwind CSS** Apresenta a campanha beneficente, o cardápio em destaque (incluindo o **Combo Paelito**), o progresso da meta solidária, o atalho para envio de dúvidas via WhatsApp, o modal de acesso ao aplicativo mobile **Paelito** e a integração com o backend hospedado no Render
 
 ### Principais funcionalidades e seções
 
@@ -118,7 +118,7 @@ Frontend web da campanha **Paelito — Paella Beneficente ABADEUS** (Criciúma/S
 - **Doação Solidária e Meta da Edição:** bloco de apoio/doação adicional e banner da meta solidária com barra de progresso responsiva e acompanhamento via app;
 - **Como Funciona / Retirada:** orientações da campanha e fluxo com QR Code;
 - **FAQ e Contato via WhatsApp:** perguntas frequentes, envio direto de dúvida formatada para o WhatsApp e chamada para baixar o app;
-- **Modal do Aplicativo (`AppModal`):** acesso ao link/QR Code do aplicativo **Paelito** para pedidos com Pix e retirada.
+- **Modal do Aplicativo (`AppModal`):** acesso ao link/QR Code do aplicativo **Paelito** para pedidos com Pix e retirada
 
 ### Identidade visual e assets (`web/public/images/`)
 
