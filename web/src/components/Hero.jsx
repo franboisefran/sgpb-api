@@ -91,8 +91,8 @@ export function Hero({ onOpenAppModal }) {
 
         {/* Preview estilizado do App Paelito com flutuação suave */}
         <div className="relative flex flex-col items-center justify-center lg:col-span-5">
-          <div className="animate-float relative mx-auto w-full max-w-[290px]">
-            <div className="rounded-[40px] border-[8px] border-[#242424] bg-[#242424] p-2 shadow-2xl">
+          <div className="animate-float relative mx-auto w-full max-w-72.5">
+            <div className="rounded-[40px] border-8 border-[#242424] bg-[#242424] p-2 shadow-2xl">
               <div className="overflow-hidden rounded-[30px] bg-[#FFF9F0]">
                 <div className="flex items-center justify-between bg-[#D83B2D] px-5 pt-4 pb-3 text-white">
                   <div className="flex items-center gap-2">
