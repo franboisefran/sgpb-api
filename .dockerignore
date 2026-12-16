@@ -5,3 +5,5 @@ target/
 *.md
 *:Zone.Identifier
 docker-compose.yml
+
+web

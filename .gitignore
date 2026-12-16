@@ -8,22 +8,21 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
-# === Angular / Node ===
-/dist/
-/tmp
-/out-tsc
-/bazel-out
+# === Frontend (React / Vite / Node) ===
 node_modules/
-npm-debug.log
-yarn-error.log
-/.angular/cache
-.sass-cache/
-/connect.lock
-/coverage
-/libpeerconnection.log
-testem.log
-/typings
-__screenshots__/
+dist/
+dist-ssr/
+coverage/
+.vercel
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+# === Variáveis de ambiente ===
+.env
+.env.*
+!.env.example
 
 # === IDEs e Editores ===
 .apt_generated
@@ -52,6 +51,7 @@ __screenshots__/
 !.vscode/mcp.json
 .history/*
 
-# === Sistema ===
+# === Sistema (Windows / macOS / WSL) ===
 .DS_Store
-Thumbs.db*:Zone.Identifier
+Thumbs.db
+*:Zone.Identifier
