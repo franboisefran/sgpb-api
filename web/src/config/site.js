@@ -69,7 +69,7 @@ export const FEATURED_DISHES = [
     portion: 'Combo completo · 450g + bebida',
     fallbackPrice: 65,
     badge: 'Combo especial',
-    image: '/images/family-paella.jpg',
+    image: 'https://images.unsplash.com/photo-1624371414361-e670edf4898d?w=800',
     ingredients:
       'Paella individual de frutos do mar (também disponível nas versões carnes e veggie no app), 4 minichurros artesanais e refrigerante lata ou água mineral',
   },
