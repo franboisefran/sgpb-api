@@ -36,4 +36,16 @@ public class Product extends Auditable {
 
     @Column(length = 500)
     private String imageUrl;
+
+    @Column(length = 50)
+    private String category; // Paellas, Combos, Bebidas, Especiais
+
+    @Column(name = "group_key", length = 50)
+    private String groupKey; // seafood, meat, veggie, combo, drink, extra
+
+    @Column(name = "weight_label", length = 30)
+    private String weightLabel; // 450g, 900g, 1,8kg
+
+    @Column(name = "badge_text", length = 60)
+    private String badgeText; // Mais pedido, Tradicional, etc.
 }

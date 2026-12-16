@@ -3,6 +3,7 @@ package com.sgpb.api.models;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -32,6 +33,15 @@ public class Event extends Auditable {
     private LocalDateTime pickupEnd;
 
     private String location;
+
+    @Column(name = "support_whatsapp", length = 30)
+    private String supportWhatsapp;
+
+    @Column(name = "suggested_donation_amount", precision = 10, scale = 2)
+    private BigDecimal suggestedDonationAmount;
+
+    @Column(name = "sales_goal")
+    private Integer salesGoal;
 
     @Column(nullable = false)
     private String status; // DRAFT, PUBLISHED, CLOSED

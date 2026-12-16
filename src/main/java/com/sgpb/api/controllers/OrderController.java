@@ -20,6 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -222,5 +224,71 @@ public class OrderController {
         metrics.put("completedPickups", pickupsCompleted);
         metrics.put("remainingPickups", remainingPickups);
         return metrics;
+    }
+
+    // Relatório consolidado para prestação de contas (Admin)
+    @GetMapping("/report")
+    public Map<String, Object> getAdminReport() {
+        List<Order> allOrders = orderRepository.findAll();
+
+        List<Order> paidOrders = allOrders.stream()
+                .filter(o -> "PAID".equals(o.getStatus()) || "PICKED_UP".equals(o.getStatus()))
+                .toList();
+
+        long pendingOrdersCount = allOrders.stream()
+                .filter(o -> "PENDING".equals(o.getStatus()))
+                .count();
+
+        BigDecimal confirmedRevenue = paidOrders.stream()
+                .map(Order::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalDonations = paidOrders.stream()
+                .map(o -> o.getDonationAmount() != null ? o.getDonationAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Map<String, Integer> unitsByProduct = new LinkedHashMap<>();
+        int totalUnitsSold = 0;
+
+        for (Order order : paidOrders) {
+            for (OrderItem item : orderItemRepository.findByOrderId(order.getId())) {
+                String productName = item.getProduct() != null ? item.getProduct().getName() : "Item Paelito";
+                unitsByProduct.merge(productName, item.getQuantity(), Integer::sum);
+                totalUnitsSold += item.getQuantity();
+            }
+        }
+
+        long pickupsCompleted = pickupValidationRepository.count();
+        long remainingPickups = Math.max(0, paidOrders.size() - pickupsCompleted);
+
+        String generatedAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        StringBuilder sb = new StringBuilder();
+        sb.append("RELATÓRIO PAELITO ABADEUS (").append(generatedAt).append(")\n\n");
+        sb.append(String.format("Arrecadação confirmada: R$ %.2f\n", confirmedRevenue));
+        sb.append(String.format("Doações pedagógicas: R$ %.2f\n", totalDonations));
+        sb.append("Pedidos pagos: ").append(paidOrders.size()).append("\n");
+        sb.append("Pedidos pendentes: ").append(pendingOrdersCount).append("\n");
+        sb.append("Unidades vendidas: ").append(totalUnitsSold).append("\n");
+        sb.append("Retiradas concluídas: ").append(pickupsCompleted)
+          .append(" | Aguardando: ").append(remainingPickups).append("\n");
+
+        if (!unitsByProduct.isEmpty()) {
+            sb.append("\nResumo por item:\n");
+            unitsByProduct.forEach((name, qty) ->
+                    sb.append("- ").append(name).append(": ").append(qty).append(" un\n"));
+        }
+
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("generatedAt", generatedAt);
+        report.put("confirmedRevenue", confirmedRevenue);
+        report.put("totalDonations", totalDonations);
+        report.put("paidOrders", paidOrders.size());
+        report.put("pendingOrders", pendingOrdersCount);
+        report.put("totalUnitsSold", totalUnitsSold);
+        report.put("completedPickups", pickupsCompleted);
+        report.put("remainingPickups", remainingPickups);
+        report.put("unitsByProduct", unitsByProduct);
+        report.put("reportText", sb.toString());
+        return report;
     }
 }
