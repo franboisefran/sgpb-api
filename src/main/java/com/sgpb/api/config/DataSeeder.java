@@ -2,6 +2,7 @@ package com.sgpb.api.config;
 
 import com.sgpb.api.models.*;
 import com.sgpb.api.repositories.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,11 +11,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 
 @Configuration
 public class DataSeeder {
+
+    @Value("${app.seed.demo-data:true}")
+    private boolean seedDemoData;
 
     @Bean
     CommandLineRunner initDatabase(
@@ -24,6 +27,11 @@ public class DataSeeder {
             ProductRepository productRepository,
             BatchRepository batchRepository,
             BatchProductRepository batchProductRepository,
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            PaymentRepository paymentRepository,
+            PickupValidationRepository pickupValidationRepository,
+            PickupReceiptRepository pickupReceiptRepository,
             PasswordEncoder passwordEncoder
     ) {
         return args -> {
@@ -40,7 +48,7 @@ public class DataSeeder {
                 saveUser(userRepository, passwordEncoder, "Administrador ABADEUS", "admin@abadeus.com.br", "48999990000", "ADM123", adminRole);
                 saveUser(userRepository, passwordEncoder, "Voluntário Fila Drive-Thru", "voluntario@abadeus.com.br", "48999991111", "VOL123", volunteerRole);
                 saveUser(userRepository, passwordEncoder, "Parceiro Ponto de Venda", "parceiro@abadeus.com.br", "48999992222", "PAR123", partnerRole);
-                saveUser(userRepository, passwordEncoder, "Cliente", "cliente@email.com", "48999999999", "123456", buyerRole);
+                saveUser(userRepository, passwordEncoder, "Ana Clara Medeiros", "cliente@email.com", "48999999999", "123456", buyerRole);
 
                 // 3. Criar Evento padrão
                 Event event = new Event();
@@ -104,14 +112,298 @@ public class DataSeeder {
                     batchProductRepository.save(bp);
                 }
 
-                System.out.println("Seeder concluído! 17 produtos e 4 perfis criados");
+                System.out.println("Seeder base concluído! 17 produtos e 4 perfis criados.");
             } else {
-                backfillMetadataIfNeeded(eventRepository, productRepository);
+                backfillMetadataIfNeeded(eventRepository, productRepository, userRepository);
+            }
+
+            if (seedDemoData && orderRepository.count() == 0) {
+                seedDemoOrders(
+                        roleRepository,
+                        userRepository,
+                        eventRepository,
+                        productRepository,
+                        batchProductRepository,
+                        orderRepository,
+                        orderItemRepository,
+                        paymentRepository,
+                        pickupValidationRepository,
+                        pickupReceiptRepository,
+                        passwordEncoder
+                );
             }
         };
     }
 
-    private void backfillMetadataIfNeeded(EventRepository eventRepository, ProductRepository productRepository) {
+    private void seedDemoOrders(
+            RoleRepository roleRepository,
+            UserRepository userRepository,
+            EventRepository eventRepository,
+            ProductRepository productRepository,
+            BatchProductRepository batchProductRepository,
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            PaymentRepository paymentRepository,
+            PickupValidationRepository pickupValidationRepository,
+            PickupReceiptRepository pickupReceiptRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        List<Event> events = eventRepository.findAll();
+        if (events.isEmpty()) return;
+        Event event = events.get(0);
+
+        Map<String, Role> rolesByName = new HashMap<>();
+        for (Role r : roleRepository.findAll()) {
+            rolesByName.put(r.getName(), r);
+        }
+        Role buyerRole = rolesByName.get("BUYER");
+        if (buyerRole == null) return;
+
+        Map<String, User> usersByEmail = new HashMap<>();
+        for (User u : userRepository.findAll()) {
+            usersByEmail.put(u.getEmail().toLowerCase(), u);
+        }
+
+        User anaClara = usersByEmail.get("cliente@email.com");
+        User volunteer = usersByEmail.get("voluntario@abadeus.com.br");
+        User admin = usersByEmail.get("admin@abadeus.com.br");
+        User validator = volunteer != null ? volunteer : admin;
+        if (anaClara == null) return;
+
+        User mariana = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Mariana Silveira", "mariana.silveira@email.com", "48999110001");
+        User rafael = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Rafael Mazzucco", "rafael.mazzucco@email.com", "48999110002");
+        User camila = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Camila Sartor", "camila.sartor@email.com", "48999110003");
+        User lucas = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Lucas Rosso", "lucas.rosso@email.com", "48999110004");
+        User beatriz = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Beatriz Colombo", "beatriz.colombo@email.com", "48999110005");
+        User eduardo = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Eduardo Dagostin", "eduardo.dagostin@email.com", "48999110006");
+        User patricia = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Patrícia Nuernberg", "patricia.nuernberg@email.com", "48999110007");
+        User equipeUnesc = getOrCreateBuyer(userRepository, usersByEmail, passwordEncoder, buyerRole, "Núcleo Parceiro UNESC", "parceria.unesc@email.com", "48999110008");
+
+        Map<String, Product> productsByName = new HashMap<>();
+        for (Product p : productRepository.findAll()) {
+            productsByName.put(p.getName(), p);
+        }
+
+        Map<Long, BatchProduct> batchProductsByProductId = new HashMap<>();
+        for (BatchProduct bp : batchProductRepository.findAll()) {
+            if (bp.getProduct() != null) {
+                batchProductsByProductId.put(bp.getProduct().getId(), bp);
+            }
+        }
+
+        // 3 pedidos da Ana Clara (cliente@email.com) — cobre PAID (QR Code), PENDING (Pix) e PICKED_UP (histórico)
+        createSeedOrder(event, anaClara, validator, "PAEL-1001", "APP", "PAID", "PIX", new BigDecimal("5.00"),
+                Map.of("Paella de frutos do mar (2 pessoas)", 1, "Refrigerante 2L", 1),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 18);
+
+        createSeedOrder(event, anaClara, validator, "PAEL-1002", "APP", "PENDING", "PIX", BigDecimal.ZERO,
+                Map.of("Combo Paelito carnes", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 9);
+
+        createSeedOrder(event, anaClara, validator, "PAEL-1003", "WEB", "PICKED_UP", "PIX", new BigDecimal("5.00"),
+                Map.of("Paella de carnes (4 pessoas)", 1, "Suco integral (300mL)", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "QR_CODE", 95);
+
+        // Pedidos de outros apoiadores e parceiros (dá volume realista à meta, relatórios e check-in)
+        createSeedOrder(event, mariana, validator, "PAEL-1004", "WEB", "PICKED_UP", "PIX", new BigDecimal("10.00"),
+                Map.of("Paella de frutos do mar (4 pessoas)", 2, "Refrigerante 2L", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "QR_CODE", 110);
+
+        createSeedOrder(event, rafael, validator, "PAEL-1005", "APP", "PICKED_UP", "PIX", new BigDecimal("5.00"),
+                Map.of("Combo Paelito frutos do mar", 3),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "QR_CODE", 84);
+
+        createSeedOrder(event, camila, validator, "PAEL-1006", "APP", "PAID", "PIX", new BigDecimal("5.00"),
+                Map.of("Paella veggie (2 pessoas)", 2, "Água mineral (500mL)", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 52);
+
+        createSeedOrder(event, lucas, validator, "PAEL-1007", "BALCAO", "PICKED_UP", "CARD", BigDecimal.ZERO,
+                Map.of("Paella de carnes (2 pessoas)", 2, "Refrigerante lata (350mL)", 4),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "MANUAL_CODE", 71);
+
+        createSeedOrder(event, beatriz, validator, "PAEL-1008", "WEB", "PAID", "PIX", new BigDecimal("5.00"),
+                Map.of("Combo Paelito veggie", 3, "Suco integral (300mL)", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 34);
+
+        createSeedOrder(event, eduardo, validator, "PAEL-1009", "APP", "PENDING", "PIX", BigDecimal.ZERO,
+                Map.of("Paella de frutos do mar (individual)", 3),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 21);
+
+        createSeedOrder(event, patricia, validator, "PAEL-1010", "BALCAO", "PICKED_UP", "CASH", new BigDecimal("5.00"),
+                Map.of("Paella de carnes (4 pessoas)", 2),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "MANUAL_CODE", 60);
+
+        createSeedOrder(event, equipeUnesc, validator, "PAEL-1011", "PARTNER", "PAID", "PIX", new BigDecimal("50.00"),
+                Map.of("Paella de frutos do mar (individual)", 25, "Paella de carnes (individual)", 20, "Paella veggie (individual)", 10),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                null, 45);
+
+        createSeedOrder(event, equipeUnesc, validator, "PAEL-1012", "PARTNER", "PICKED_UP", "PIX", new BigDecimal("25.00"),
+                Map.of("Combo Paelito frutos do mar", 15, "Combo Paelito carnes", 15),
+                productsByName, batchProductsByProductId, productRepository, batchProductRepository,
+                orderRepository, orderItemRepository, paymentRepository, pickupValidationRepository, pickupReceiptRepository,
+                "QR_CODE", 125);
+
+        System.out.println("Seeder demo concluído! 12 pedidos de demonstração criados.");
+    }
+
+    private User getOrCreateBuyer(
+            UserRepository userRepository,
+            Map<String, User> usersByEmail,
+            PasswordEncoder passwordEncoder,
+            Role buyerRole,
+            String name,
+            String email,
+            String phone
+    ) {
+        User existing = usersByEmail.get(email.toLowerCase());
+        if (existing != null) return existing;
+        User created = saveUser(userRepository, passwordEncoder, name, email, phone, "123456", buyerRole);
+        usersByEmail.put(email.toLowerCase(), created);
+        return created;
+    }
+
+    private void createSeedOrder(
+            Event event,
+            User buyer,
+            User validator,
+            String orderNumber,
+            String origin,
+            String status,
+            String paymentMethod,
+            BigDecimal donationAmount,
+            Map<String, Integer> itemsSpec,
+            Map<String, Product> productsByName,
+            Map<Long, BatchProduct> batchProductsByProductId,
+            ProductRepository productRepository,
+            BatchProductRepository batchProductRepository,
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            PaymentRepository paymentRepository,
+            PickupValidationRepository pickupValidationRepository,
+            PickupReceiptRepository pickupReceiptRepository,
+            String validationMethod,
+            int minutesAgo
+    ) {
+        BigDecimal itemsTotal = BigDecimal.ZERO;
+        Map<Product, Integer> resolvedItems = new LinkedHashMap<>();
+
+        for (Map.Entry<String, Integer> entry : itemsSpec.entrySet()) {
+            Product product = productsByName.get(entry.getKey());
+            if (product == null) continue;
+            int qty = entry.getValue();
+            BigDecimal sub = product.getPrice().multiply(BigDecimal.valueOf(qty));
+            itemsTotal = itemsTotal.add(sub);
+            resolvedItems.put(product, qty);
+        }
+
+        if (resolvedItems.isEmpty()) return;
+
+        BigDecimal donation = donationAmount != null ? donationAmount : BigDecimal.ZERO;
+        BigDecimal grandTotal = itemsTotal.add(donation);
+
+        Order order = new Order();
+        order.setEvent(event);
+        order.setUser(buyer);
+        order.setOrderNumber(orderNumber);
+        order.setOrigin(origin);
+        order.setStatus(status);
+        order.setDonationAmount(donation);
+        order.setTotalAmount(grandTotal);
+        if ("PENDING".equals(status)) {
+            order.setExpiresAt(LocalDateTime.now().plusMinutes(30));
+            order.setPixCopyPaste("00020126580014BR.GOV.BCB.PIX0136abadeus-paelito-solidario-" + orderNumber + "5204000053039865802BR5915ABADEUS CRICIUMA6008CRICIUMA62070503***6304ABCD");
+        }
+        order = orderRepository.save(order);
+
+        for (Map.Entry<Product, Integer> itemEntry : resolvedItems.entrySet()) {
+            Product product = itemEntry.getKey();
+            int qty = itemEntry.getValue();
+
+            OrderItem oi = new OrderItem();
+            oi.setOrder(order);
+            oi.setProduct(product);
+            oi.setQuantity(qty);
+            oi.setUnitPrice(product.getPrice());
+            oi.setSubtotal(product.getPrice().multiply(BigDecimal.valueOf(qty)));
+            orderItemRepository.save(oi);
+
+            // Abate estoque para pedidos pagos ou entregues
+            if ("PAID".equals(status) || "PICKED_UP".equals(status)) {
+                product.setStockLimit(Math.max(0, product.getStockLimit() - qty));
+                productRepository.save(product);
+
+                BatchProduct bp = batchProductsByProductId.get(product.getId());
+                if (bp != null) {
+                    bp.setStockLimit(Math.max(0, bp.getStockLimit() - qty));
+                    batchProductRepository.save(bp);
+                }
+            }
+        }
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setProvider("PIX".equals(paymentMethod) ? "PIX_ABADEUS" : "BALCAO_ABADEUS");
+        payment.setExternalId("DEMO-" + orderNumber);
+        payment.setMethod(paymentMethod);
+        payment.setAmount(grandTotal);
+        if ("PENDING".equals(status)) {
+            payment.setStatus("PENDING");
+        } else {
+            payment.setStatus("CONFIRMED");
+            payment.setConfirmedAt(LocalDateTime.now().minusMinutes(minutesAgo));
+        }
+        paymentRepository.save(payment);
+
+        if ("PICKED_UP".equals(status) && validator != null) {
+            PickupValidation validation = new PickupValidation();
+            validation.setOrder(order);
+            validation.setValidatedBy(validator);
+            validation.setValidatedAt(LocalDateTime.now().minusMinutes(Math.max(5, minutesAgo - 15)));
+            validation.setValidationMethod(validationMethod != null ? validationMethod : "QR_CODE");
+            validation = pickupValidationRepository.save(validation);
+
+            PickupReceipt receipt = new PickupReceipt();
+            receipt.setPickupValidation(validation);
+            receipt.setReceiptCode("COMP-" + orderNumber.replace("PAEL-", ""));
+            receipt.setIssuedAt(validation.getValidatedAt());
+            pickupReceiptRepository.save(receipt);
+        }
+    }
+
+    private void backfillMetadataIfNeeded(
+            EventRepository eventRepository,
+            ProductRepository productRepository,
+            UserRepository userRepository
+    ) {
+        for (User u : userRepository.findAll()) {
+            if ("cliente@email.com".equalsIgnoreCase(u.getEmail()) && "Cliente".equals(u.getName())) {
+                u.setName("Ana Clara Medeiros");
+                userRepository.save(u);
+            }
+        }
+
         for (Event event : eventRepository.findAll()) {
             boolean changed = false;
             if (event.getSupportWhatsapp() == null) {
