@@ -1,9 +1,9 @@
 package com.sgpb.api.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -23,9 +23,9 @@ public class User extends Auditable {
 
     private String phone;
 
+    @JsonIgnore
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
-    @JsonIgnore
 
     @ManyToOne
     @JoinColumn(name = "role_id", nullable = false)
