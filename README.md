@@ -47,10 +47,10 @@ O sistema funciona em conjunto com os demais componentes do projeto:
 
 De acordo com a especificação funcional do projeto, os fluxos contemplam diferentes papéis e garantias operacionais:
 
-* **Administrador / Organizador:** gerencia evento, produtos, lotes/estoques, preços, metas, pedidos, relatórios e regras de retirada;
-* **Comprador / Apoiador:** consulta informações da campanha, monta pedidos ou doações extras, acompanha status de pagamento e acessa o comprovante digital com QR Code;
-* **Voluntário / Equipe de Entrega:** confere pedidos e realiza a validação única de retirada por QR Code ou código do pedido (com contingência manual);
-* **Vendedor / Parceiro:** apoio em vendas/divulgação sem acesso irrestrito a dados financeiros gerais
+* **Administrador/Organizador:** gerencia evento, produtos, lotes/estoques, preços, metas, pedidos, relatórios e regras de retirada;
+* **Comprador/Apoiador:** consulta informações da campanha, monta pedidos ou doações extras, acompanha status de pagamento e acessa o comprovante digital com QR Code;
+* **Voluntário/Equipe de Entrega:** confere pedidos e realiza a validação única de retirada por QR Code ou código do pedido (com contingência manual);
+* **Vendedor/Parceiro:** apoio em vendas/divulgação sem acesso irrestrito a dados financeiros gerais
 
 **Regras de Negócio & Arquitetura Implementadas:**
 - **Reserva temporária de estoque (TTL de 15 min):** ao criar um pedido (`PENDING`), o estoque é reservado imediatamente e um código Pix Copia e Cola é gerado com validade de 15 minutos (`expiresAt`);
